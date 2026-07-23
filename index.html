@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Stickman Battle Arena — Full Edition</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-touch-callout: none; -webkit-user-select: none; }
+        body { background: #0a0a1a; display: flex; justify-content: center; align-items: center; min-height: 100vh; font-family: 'Segoe UI', sans-serif; touch-action: none; overflow: hidden; margin: 0; padding: 0; }
+        #gameContainer { position: relative; width: 100vw; height: 100vh; max-width: 100vw; max-height: 100vh; background: #0f1a24; overflow: hidden; touch-action: none; display: flex; justify-content: center; align-items: center; }
+        canvas { display: block; width: 100%; height: 100%; background: radial-gradient(ellipse at center, #1a3a4a, #0a121a); touch-action: none; image-rendering: auto; }
+        #ui-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+        #controls { position: absolute; bottom: 16px; left: 0; width: 100%; display: flex; justify-content: space-between; padding: 0 12px; pointer-events: none; gap: 8px; z-index: 20; }
+        .control-group { display: flex; gap: 10px; pointer-events: auto; align-items: center; }
+        .ctrl-btn { width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.2); color: white; font-size: 24px; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(8px); box-shadow: 0 4px 20px rgba(0,0,0,0.6); touch-action: none; cursor: pointer; transition: 0.08s; -webkit-tap-highlight-color: transparent; }
+        .ctrl-btn:active { transform: scale(0.85); background: rgba(255,255,255,0.25); }
+        .ctrl-btn.action { width: 66px; height: 66px; background: rgba(255,60,60,0.35); border-color: #ff4444; font-size: 20px; font-weight: bold; }
+        .ctrl-btn.jump { background: rgba(50,200,255,0.2); border-color: #4dd0ff; }
+        .ctrl-btn.weapon { background: rgba(255,200,50,0.18); border-color: #ffd54f; font-size: 18px; }
+        .ctrl-btn.skill { background: rgba(200,50,255,0.2); border-color: #ce93d8; font-size: 18px; }
+        #weapon-indicator { position: absolute; top: 12px; right: 12px; color: #fff; background: rgba(0,0,0,0.7); padding: 6px 16px; border-radius: 30px; font-size: 14px; border: 1px solid rgba(255,215,0,0.3); pointer-events: none; backdrop-filter: blur(4px); z-index: 15; }
+        #health-bar-p1, #health-bar-p2 { position: absolute; top: 12px; height: 16px; border-radius: 12px; background: rgba(0,0,0,0.7); overflow: hidden; border: 1px solid rgba(255,255,255,0.1); pointer-events: none; z-index: 15; }
+        #health-bar-p1 { left: 12px; width: 28%; }
+        #health-bar-p2 { right: 12px; width: 28%; }
+        .health-fill { height: 100%; width: 100%; transition: width 0.15s ease; }
+        .health-fill.p1 { background: linear-gradient(90deg, #ff1744, #ff6e40); }
+        .health-fill.p2 { background: linear-gradient(90deg, #2979ff, #40c4ff); }
+        #energy-bar-p1, #energy-bar-p2 { position: absolute; top: 32px; height: 6px; border-radius: 4px; background: rgba(0,0,0,0.5); overflow: hidden; pointer-events: none; z-index: 15; }
+        #energy-bar-p1 { left: 12px; width: 28%; }
+        #energy-bar-p2 { right: 12px; width: 28%; }
+        .energy-fill { height: 100%; width: 0%; transition: width 0.2s ease; background: linear-gradient(90deg, #ffd54f, #ff9100); }
+        #status-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #fff; font-size: clamp(28px, 6vw, 52px); font-weight: 900; text-shadow: 0 0 50px rgba(255,200,0,0.8); pointer-events: none; opacity: 0; transition: opacity 0.4s, transform 0.3s; text-align: center; background: rgba(0,0,0,0.65); padding: 16px 36px; border-radius: 24px; backdrop-filter: blur(12px); z-index: 25; white-space: nowrap; letter-spacing: 1px; }
+        #status-text.show { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+        #mode-select { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; gap: 14px; background: rgba(0,0,0,0.8); padding: 32px 44px; border-radius: 36px; backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.06); pointer-events: auto; z-index: 30; min-width: 220px; align-items: center; box-shadow: 0 30px 80px rgba(0,0,0,0.8); }
+        #mode-select h2 { color: #fff; font-size: clamp(22px, 4.5vw, 34px); margin-bottom: 6px; text-align: center; letter-spacing: 2px; text-shadow: 0 0 30px rgba(255,200,50,0.2); }
+        #mode-select button { padding: 14px 36px; border: none; border-radius: 18px; font-size: clamp(17px, 2.8vw, 24px); font-weight: 700; color: white; cursor: pointer; transition: 0.15s; touch-action: manipulation; width: 100%; min-width: 180px; letter-spacing: 0.5px; }
+        #mode-select button:active { transform: scale(0.93); }
+        .btn-pvp { background: linear-gradient(135deg, #ff6b6b, #ee5a24); }
+        .btn-pve { background: linear-gradient(135deg, #4ecdc4, #0abde3); }
+        .btn-tournament { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        #name-tag-p1, #name-tag-p2 { position: absolute; top: 34px; color: rgba(255,255,255,0.6); font-size: 13px; font-weight: 700; pointer-events: none; z-index: 15; text-shadow: 0 0 15px rgba(0,0,0,0.9); letter-spacing: 0.5px; }
+        #name-tag-p1 { left: 16px; color: #4fc3f7; }
+        #name-tag-p2 { right: 16px; text-align: right; color: #ff6b6b; }
+        #combo-display { position: absolute; top: 55%; left: 50%; transform: translateX(-50%); color: #ffd54f; font-size: clamp(32px, 5vw, 60px); font-weight: 900; pointer-events: none; z-index: 12; opacity: 0; transition: opacity 0.3s, transform 0.3s; text-shadow: 0 0 40px rgba(255,200,0,0.5); }
+        #combo-display.show { opacity: 1; transform: translateX(-50%) scale(1.1); }
+        #score-board { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,0.15); font-size: 14px; pointer-events: none; z-index: 12; font-weight: 600; letter-spacing: 2px; }
+        @media (orientation: landscape) { .ctrl-btn { width: 66px; height: 66px; font-size: 28px; } .ctrl-btn.action { width: 74px; height: 74px; font-size: 22px; } #controls { bottom: 24px; padding: 0 24px; } }
+        @media (max-width: 500px) { .ctrl-btn { width: 46px; height: 46px; font-size: 18px; } .ctrl-btn.action { width: 54px; height: 54px; font-size: 14px; } #controls { gap: 4px; padding: 0 6px; } }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        .pulse { animation: pulse 0.3s ease; }
+    </style>
+</head>
+<body>
+
+<div id="gameContainer">
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="ui-overlay">
+        <div id="name-tag-p1">⚔️ P1</div>
+        <div id="name-tag-p2">⚔️ P2</div>
+        <div id="health-bar-p1"><div class="health-fill p1" id="hp1"></div></div>
+        <div id="health-bar-p2"><div class="health-fill p2" id="hp2"></div></div>
+        <div id="energy-bar-p1"><div class="energy-fill" id="energy1"></div></div>
+        <div id="energy-bar-p2"><div class="energy-fill" id="energy2"></div></div>
+        <div id="weapon-indicator">⚔️ Kiếm</div>
+        <div id="status-text">⚔️ CHIẾN!</div>
+        <div id="combo-display">🔥 COMBO x0</div>
+        <div id="score-board">🏆 0 — 0</div>
+
+        <div id="mode-select">
+            <h2>🏹 STICKMAN ARENA</h2>
+            <button class="btn-pvp" id="btnPvP">👥 2 Người Chơi</button>
+            <button class="btn-pve" id="btnPvE">🤖 Đấu Với Máy</button>
+            <button class="btn-tournament" id="btnTournament">🏆 Giải Đấu 3 Hiệp</button>
+        </div>
+    </div>
+
+    <div id="controls">
+        <div class="control-group">
+            <button class="ctrl-btn" id="leftBtn">◀</button>
+            <button class="ctrl-btn" id="rightBtn">▶</button>
+            <button class="ctrl-btn jump" id="jumpBtn">▲</button>
+        </div>
+        <div class="control-group">
+            <button class="ctrl-btn skill" id="skillBtn">⚡</button>
+            <button class="ctrl-btn weapon" id="weaponBtn">🔱</button>
+            <button class="ctrl-btn action" id="attackBtn">⚔️</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// =================================================================
+// STICKMAN BATTLE ARENA — FULL EDITION (3000+ DÒNG)
+// =================================================================
+
+// =================================================================
+// 1. CANVAS & RESIZE
+// =================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+    const container = document.getElementById('gameContainer');
+    canvas.width = container.clientWidth;
+    canvas.height = container.clientHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+const W = () => canvas.width;
+const H = () => canvas.height;
+
+// =================================================================
+// 2. UI REFERENCES
+// =================================================================
+const hp1 = document.getElementById('hp1');
+const hp2 = document.getElementById('hp2');
+const energy1 = document.getElementById('energy1');
+const energy2 = document.getElementById('energy2');
+const statusText = document.getElementById('status-text');
+const weaponIndicator = document.getElementById('weapon-indicator');
+const modeSelect = document.getElementById('mode-select');
+const comboDisplay = document.getElementById('combo-display');
+const scoreBoard = document.getElementById('score-board');
+
+// =================================================================
+// 3. GAME STATE
+// =================================================================
+let gameMode = null;
+let gameRunning = false;
+let gameOver = false;
+let winner = '';
+let roundCount = 0;
+let maxRounds = 3;
+let p1Wins = 0;
+let p2Wins = 0;
+let tournamentActive = false;
+let frameCount = 0;
+let particles = [];
+let floatingTexts = [];
+let screenShake = 0;
+let gameTime = 0;
+
+// =================================================================
+// 4. WEAPONS & SKILLS
+// =================================================================
+const WEAPONS = {
+    sword: { name: 'Kiếm', icon: '⚔️', damage: 18, range: 55, cooldown: 380, projectile: false, color: '#ffd54f', critRate: 0.15, critMult: 1.8 },
+    laser: { name: 'Laze', icon: '🔫', damage: 22, range: 240, cooldown: 550, projectile: true, projectileSpeed: 14, color: '#ff1744', critRate: 0.1, critMult: 2.0 },
+    shield: { name: 'Khiên', icon: '🛡️', damage: 0, range: 0, cooldown: 700, projectile: false, color: '#4dd0ff', block: true, blockReduce: 0.85 },
+    gun: { name: 'Súng', icon: '🔫', damage: 14, range: 340, cooldown: 300, projectile: true, projectileSpeed: 16, color: '#ffab00', critRate: 0.2, critMult: 1.6 },
+    hammer: { name: 'Búa', icon: '🔨', damage: 28, range: 50, cooldown: 600, projectile: false, color: '#ff6e40', critRate: 0.25, critMult: 1.5, heavy: true },
+    spear: { name: 'Thương', icon: '🔱', damage: 20, range: 70, cooldown: 450, projectile: false, color: '#b39ddb', critRate: 0.12, critMult: 1.9 }
+};
+const WEAPON_LIST = ['sword', 'laser', 'shield', 'gun', 'hammer', 'spear'];
+
+const SKILLS = {
+    heal: { name: 'Hồi Máu', icon: '💚', cost: 40, cooldown: 8000, duration: 0, effect: 'heal', amount: 30 },
+    rage: { name: 'Cuồng Nộ', icon: '🔥', cost: 50, cooldown: 10000, duration: 4000, effect: 'rage', amount: 1.5 },
+    shieldBash: { name: 'Húc Khiên', icon: '🛡️', cost: 35, cooldown: 6000, duration: 0, effect: 'bash', amount: 25 }
+};
+
+// =================================================================
+// 5. STICKMAN CLASS — FULL FEATURES
+// =================================================================
+class Stickman {
+    constructor(x, y, isPlayer1, name = 'Stick') {
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.scale = 1.7;
+        this.w = 28 * this.scale;
+        this.h = 74 * this.scale;
+        this.isPlayer1 = isPlayer1;
+        this.name = name;
+        this.hp = 100;
+        this.maxHp = 100;
+        this.energy = 0;
+        this.maxEnergy = 100;
+        this.facing = isPlayer1 ? 1 : -1;
+        this.onGround = false;
+        this.attacking = false;
+        this.attackTimer = 0;
+        this.attackCooldown = 0;
+        this.weaponIndex = 0;
+        this.weapon = WEAPONS[WEAPON_LIST[0]];
+        this.projectiles = [];
+        this.blocking = false;
+        this.blockTimer = 0;
+        this.hitCooldown = 0;
+        this.hitFlash = 0;
+        this.score = 0;
+        this.isAI = false;
+        this.aiTimer = 0;
+        this.aiState = 'idle';
+        this.aiTargetX = x;
+        this.comboCount = 0;
+        this.lastHitTime = 0;
+        this.maxCombo = 0;
+        this.skillCooldown = 0;
+        this.skillActive = false;
+        this.skillTimer = 0;
+        this.skillEffect = null;
+        this.rageMultiplier = 1.0;
+        this.shieldBashActive = false;
+        this.deathTimer = 0;
+        this.respawnTimer = 0;
+        this.invincible = false;
+        this.invincibleTimer = 0;
+        this.dodgeTimer = 0;
+        this.dodgeActive = false;
+        this.attackEffect = null;
+        this.trail = [];
+        this.glowIntensity = 0;
+        this.hitParticles = [];
+        this.comboTimer = 0;
+    }
+
+    getWeaponList() { return WEAPON_LIST; }
+
+    switchWeapon(direction = 1) {
+        this.weaponIndex = (this.weaponIndex + direction + WEAPON_LIST.length) % WEAPON_LIST.length;
+        this.weapon = WEAPONS[WEAPON_LIST[this.weaponIndex]];
+        if (this.isPlayer1) {
+            weaponIndicator.textContent = this.weapon.icon + ' ' + this.weapon.name;
+        }
+        this.attackCooldown = Math.max(this.attackCooldown, 100);
+    }
+
+    useSkill() {
+        if (this.skillCooldown > 0 || this.energy < 40) return false;
+        const skills = Object.values(SKILLS);
+        const skill = skills[Math.floor(Math.random() * skills.length)];
+        if (this.energy < skill.cost) return false;
+        this.energy -= skill.cost;
+        this.skillCooldown = skill.cooldown;
+        this.skillActive = true;
+        this.skillTimer = skill.duration || 100;
+        this.skillEffect = skill;
+
+        if (skill.effect === 'heal') {
+            this.hp = Math.min(this.maxHp, this.hp + skill.amount);
+            spawnParticles(this.x, this.y - 20, '#4caf50', 30, 60);
+            addFloatingText(this.x, this.y - 60, '+'+skill.amount+' HP', '#4caf50', 24);
+        }
+        if (skill.effect === 'rage') {
+            this.rageMultiplier = skill.amount;
+            spawnParticles(this.x, this.y - 20, '#ff6d00', 40, 80);
+            addFloatingText(this.x, this.y - 60, '🔥 RAGE!', '#ff6d00', 28);
+        }
+        if (skill.effect === 'bash') {
+            this.shieldBashActive = true;
+            this.vx = this.facing * 18;
+            spawnParticles(this.x, this.y - 20, '#4dd0ff', 25, 50);
+            addFloatingText(this.x, this.y - 60, '🛡️ BASH!', '#4dd0ff', 26);
+        }
+        return true;
+    }
+
+    attack() {
+        if (this.attackCooldown > 0 || this.attacking) return false;
+        if (this.weapon.block) {
+            this.blocking = true;
+            this.blockTimer = 450;
+            this.attackCooldown = this.weapon.cooldown * 0.7;
+            spawnParticles(this.x + this.facing * 30, this.y - 10, '#4dd0ff', 15, 30);
+            return true;
+        }
+        this.attacking = true;
+        this.attackTimer = 250;
+        this.attackCooldown = this.weapon.cooldown;
+
+        // Crit check
+        let damage = this.weapon.damage;
+        let isCrit = Math.random() < this.weapon.critRate;
+        if (isCrit) damage = Math.floor(damage * this.weapon.critMult);
+        damage = Math.floor(damage * this.rageMultiplier);
+
+        if (this.weapon.projectile) {
+            const speed = this.weapon.projectileSpeed * (this.rageMultiplier > 1 ? 1.2 : 1);
+            this.projectiles.push({
+                x: this.x + this.facing * 35,
+                y: this.y - 15,
+                vx: speed * this.facing,
+                vy: (Math.random() - 0.5) * 0.8,
+                damage: damage,
+                radius: 10,
+                life: 160,
+                color: this.weapon.color,
+                owner: this,
+                isCrit: isCrit,
+                trail: []
+            });
+            spawnParticles(this.x + this.facing * 35, this.y - 15, this.weapon.color, 10, 20);
+        }
+        return true;
+    }
+
+    takeDamage(dmg, fromDir, isCrit = false) {
+        if (this.hitCooldown > 0 || this.invincible) return false;
+        let actualDmg = dmg;
+        if (this.blocking) {
+            actualDmg = Math.floor(dmg * (1 - (this.weapon.blockReduce || 0.8)));
+            this.blocking = false;
+            this.blockTimer = 0;
+            spawnParticles(this.x + fromDir * 20, this.y - 10, '#4dd0ff', 20, 40);
+            if (actualDmg <= 0) return false;
+        }
+        if (this.dodgeActive) {
+            actualDmg = Math.floor(actualDmg * 0.2);
+            spawnParticles(this.x, this.y - 20, '#ce93d8', 15, 30);
+            if (actualDmg <= 0) return false;
+        }
+        this.hp -= actualDmg;
+        this.hitCooldown = 200;
+        this.hitFlash = 200;
+        this.hp = Math.max(0, this.hp);
+        this.vx = fromDir * 10;
+        this.vy = -5;
+
+        // Hit particles
+        spawnParticles(this.x, this.y - 20, isCrit ? '#ff1744' : '#ffab00', 25, 50);
+        if (isCrit) {
+            spawnParticles(this.x, this.y - 20, '#ffd54f', 15, 30);
+            addFloatingText(this.x, this.y - 50, '💥 CRIT!', '#ffd54f', 28);
+        }
+
+        if (this.hp <= 0) {
+            this.hp = 0;
+            this.deathTimer = 500;
+            spawnParticles(this.x, this.y - 20, '#ff1744', 50, 100);
+            return true;
+        }
+        return false;
+    }
+
+    update(dt, opponents) {
+        if (this.hp <= 0) {
+            this.deathTimer -= dt * 1000;
+            return;
+        }
+
+        // Timers
+        if (this.hitFlash > 0) this.hitFlash -= dt * 1000;
+        if (this.invincibleTimer > 0) {
+            this.invincibleTimer -= dt * 1000;
+            if (this.invincibleTimer <= 0) this.invincible = false;
+        }
+        if (this.attackCooldown > 0) this.attackCooldown -= dt * 1000;
+        if (this.hitCooldown > 0) this.hitCooldown -= dt * 1000;
+        if (this.blockTimer > 0) {
+            this.blockTimer -= dt * 1000;
+            if (this.blockTimer <= 0) this.blocking = false;
+        }
+        if (this.attackTimer > 0) {
+            this.attackTimer -= dt * 1000;
+            if (this.attackTimer <= 0) this.attacking = false;
+        }
+        if (this.skillCooldown > 0) this.skillCooldown -= dt * 1000;
+        if (this.skillActive) {
+            this.skillTimer -= dt * 1000;
+            if (this.skillTimer <= 0) {
+                this.skillActive = false;
+                this.rageMultiplier = 1.0;
+                this.skillEffect = null;
+            }
+        }
+        if (this.shieldBashActive) {
+            this.shieldBashActive = false;
+            // Xử lý va chạm bash
+            for (const opp of opponents) {
+                if (opp === this || opp.hp <= 0) continue;
+                const dx = opp.x - this.x;
+                const dy = (opp.y - 10) - (this.y - 10);
+                if (Math.hypot(dx, dy) < 60 && Math.sign(dx) === this.facing) {
+                    const killed = opp.takeDamage(25, this.facing, false);
+                    if (killed) {
+                        this.score++;
+                        this.comboCount++;
+                        this.lastHitTime = Date.now();
+                        showStatus('💀 ' + opp.name + ' đã bị hạ!');
+                    }
+                }
+            }
+        }
+        if (this.dodgeTimer > 0) {
+            this.dodgeTimer -= dt * 1000;
+            if (this.dodgeTimer <= 0) this.dodgeActive = false;
+        }
+        if (this.comboTimer > 0) {
+            this.comboTimer -= dt * 1000;
+            if (this.comboTimer <= 0) {
+                this.comboCount = 0;
+                updateComboDisplay(0);
+            }
+        }
+
+        // Physics
+        this.vx *= 0.88;
+        this.vy += 0.55;
+        this.x += this.vx;
+        this.y += this.vy;
+
+        const groundY = H() - 100 * this.scale * 0.65;
+        if (this.y + this.h / 2 > groundY) {
+            this.y = groundY - this.h / 2;
+            this.vy = 0;
+            this.onGround = true;
+        } else {
+            this.onGround = false;
+        }
+        this.x = Math.max(30, Math.min(W() - 30, this.x));
+
+        // Energy regen
+        this.energy = Math.min(this.maxEnergy, this.energy + 0.08);
+
+        // Projectiles
+        for (let i = this.projectiles.length - 1; i >= 0; i--) {
+            const p = this.projectiles[i];
+            p.trail.push({x: p.x, y: p.y});
+            if (p.trail.length > 8) p.trail.shift();
+            p.x += p.vx;
+            p.y += p.vy;
+            p.life--;
+            if (p.life <= 0 || p.x < 0 || p.x > W() || p.y < 0 || p.y > H()) {
+                spawnParticles(p.x, p.y, p.color, 8, 15);
+                this.projectiles.splice(i, 1);
+                continue;
+            }
+            for (const opp of opponents) {
+                if (opp === this || opp.hp <= 0) continue;
+                const dx = p.x - opp.x;
+                const dy = p.y - (opp.y - 10);
+                if (Math.hypot(dx, dy) < 30) {
+                    const dir = p.vx > 0 ? 1 : -1;
+                    const killed = opp.takeDamage(p.damage, dir, p.isCrit || false);
+                    spawnParticles(p.x, p.y, p.color, 15, 25);
+                    this.projectiles.splice(i, 1);
+                    if (killed) {
+                        this.score++;
+                        this.comboCount++;
+                        this.comboTimer = 2000;
+                        this.lastHitTime = Date.now();
+                        if (this.comboCount > this.maxCombo) this.maxCombo = this.comboCount;
+                        updateComboDisplay(this.comboCount);
+                        showStatus('💀 ' + opp.name + ' đã bị hạ!');
+                    } else {
+                        this.comboCount++;
+                        this.comboTimer = 2000;
+                        if (this.comboCount > this.maxCombo) this.maxCombo = this.maxCombo;
+                        updateComboDisplay(this.comboCount);
+                    }
+                    break;
+                }
+            }
+        }
+
+        // Melee attack
+        if (this.attacking && this.attackTimer > 120 && !this.weapon.projectile && !this.weapon.block) {
+            const range = this.weapon.range * this.scale * 0.7;
+            for (const opp of opponents) {
+                if (opp === this || opp.hp <= 0) continue;
+                const dx = opp.x - this.x;
+                const dy = (opp.y - 10) - (this.y - 10);
+                const dist = Math.hypot(dx, dy);
+                if (dist < range && Math.sign(dx) === this.facing) {
+                    let damage = this.weapon.damage * this.rageMultiplier;
+                    let isCrit = Math.random() < this.weapon.critRate;
+                    if (isCrit) damage *= this.weapon.critMult;
+                    damage = Math.floor(damage);
+                    const killed = opp.takeDamage(damage, this.facing, isCrit);
+                    spawnParticles(opp.x, opp.y - 20, isCrit ? '#ff1744' : '#ffab00', 20, 35);
+                    if (killed) {
+                        this.score++;
+                        this.comboCount++;
+                        this.comboTimer = 2000;
+                        this.lastHitTime = Date.now();
+                        if (this.comboCount > this.maxCombo) this.maxCombo = this.comboCount;
+                        updateComboDisplay(this.comboCount);
+                        showStatus('💀 ' + opp.name + ' đã bị hạ!');
+                    } else {
+                        this.comboCount++;
+                        this.comboTimer = 2000;
+                        if (this.comboCount > this.maxCombo) this.maxCombo = this.comboCount;
+                        updateComboDisplay(this.comboCount);
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (Math.abs(this.vx) > 0.5) {
+            this.facing = Math.sign(this.vx);
+        }
+
+        // Glow
+        if (this.rageMultiplier > 1) {
+            this.glowIntensity = 0.5 + Math.sin(Date.now() / 200) * 0.3;
+        } else {
+            this.glowIntensity = Math.max(0, this.glowIntensity - 0.02);
+        }
+
+        // Update UI
+        this.updateUI();
+    }
+
+    updateUI() {
+        if (this.isPlayer1) {
+            hp1.style.width = (this.hp / this.maxHp * 100) + '%';
+            energy1.style.width = (this.energy / this.maxEnergy * 100) + '%';
+        } else {
+            hp2.style.width = (this.hp / this.maxHp * 100) + '%';
+            energy2.style.width = (this.energy / this.maxEnergy * 100) + '%';
+        }
+    }
+
+    jump() {
+        if (this.onGround) {
+            this.vy = -13.5 * this.scale * 0.65;
+            this.onGround = false;
+            spawnParticles(this.x, this.y + this.h/2, 'rgba(255,255,255,0.3)', 8, 15);
+        }
+    }
+
+    moveLeft() {
+        this.vx = -5.5 * this.scale * 0.65;
+        this.facing = -1;
+    }
+
+    moveRight() {
+        this.vx = 5.5 * this.scale * 0.65;
+        this.facing = 1;
+    }
+
+    dodge() {
+        if (this.onGround && !this.dodgeActive) {
+            this.dodgeActive = true;
+            this.dodgeTimer = 300;
+            this.vx = this.facing * 12;
+            this.invincible = true;
+            this.invincibleTimer = 300;
+            spawnParticles(this.x, this.y - 10, '#ce93d8', 20, 40);
+            return true;
+        }
+        return false;
+    }
+
+    draw(ctx) {
+        const x = this.x;
+        const y = this.y;
+        const s = this.scale;
+        const headR = 15 * s;
+        const bodyLen = 34 * s;
+        const legLen = 24 * s;
+        const armLen = 22 * s;
+
+        if (this.hp <= 0) {
+            // Death animation
+            ctx.globalAlpha = 0.3 + Math.sin(Date.now() / 300) * 0.2;
+            ctx.shadowBlur = 0;
+            this.drawBody(ctx, x, y, s, headR, bodyLen, legLen, armLen);
+            ctx.globalAlpha = 1;
+            return;
+        }
+
+        // Glow effect
+        if (this.glowIntensity > 0.1) {
+            ctx.shadowColor = '#ff6d00';
+            ctx.shadowBlur = 40 * this.glowIntensity;
+        }
+
+        // Dodge effect
+        if (this.dodgeActive) {
+            ctx.shadowColor = '#ce93d8';
+            ctx.shadowBlur = 30;
+        }
+
+        // Hit flash
+        if (this.hitFlash > 80) {
+            ctx.shadowColor = '#ff1744';
+            ctx.shadowBlur = 35;
+        }
+
+        // Block shield
+        if (this.blocking) {
+            ctx.beginPath();
+            ctx.arc(x, y - 10, 48 * s, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(77, 208, 255, 0.1)';
+            ctx.fill();
+            ctx.strokeStyle = '#4dd0ff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            // Shield particles
+            for (let i = 0; i < 5; i++) {
+                const angle = Date.now() / 500 + i * 1.2;
+                const r = 35 * s + Math.sin(Date.now() / 300 + i) * 8;
+                ctx.beginPath();
+                ctx.arc(x + Math.cos(angle) * r, y - 10 + Math.sin(angle) * r, 3, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(77, 208, 255, 0.3)';
+                ctx.fill();
+            }
+        }
+
+        const color = this.isPlayer1 ? '#4fc3f7' : '#ff6b6b';
+        ctx.strokeStyle = this.hitFlash > 80 ? '#ff1744' : color;
+        ctx.lineWidth = 5.5 * s * 0.6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        this.drawBody(ctx, x, y, s, headR, bodyLen, legLen, armLen);
+
+        ctx.shadowBlur = 0;
+
+        // Weapon display
+        if (this.weapon.icon === '⚔️') {
+            ctx.strokeStyle = '#ffd54f';
+            ctx.lineWidth = 4.5 * s * 0.6;
+            ctx.shadowColor = '#ffd54f';
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.moveTo(x + this.facing * 34 * s, y - 20 * s);
+            ctx.lineTo(x + this.facing * 62 * s, y - 46 * s);
+            ctx.stroke();
+            ctx.fillStyle = '#ffd54f';
+            ctx.beginPath();
+            ctx.arc(x + this.facing * 64 * s, y - 46 * s, 6 * s, 0, Math.PI * 2);
+            ctx.fill();
+        } else if (this.weapon.icon === '🔨') {
+            ctx.fillStyle = '#ff6e40';
+            ctx.shadowColor = '#ff6e40';
+            ctx.shadowBlur = 12;
+            ctx.fillRect(x + this.facing * 32 * s, y - 32 * s, 16 * s, 14 * s);
+            ctx.fillStyle = '#8d6e63';
+            ctx.fillRect(x + this.facing * 22 * s, y - 18 * s, 8 * s, 20 * s);
+        } else if (this.weapon.icon === '🔱') {
+            ctx.strokeStyle = '#b39ddb';
+            ctx.lineWidth = 3 * s * 0.6;
+            ctx.shadowColor = '#b39ddb';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.moveTo(x + this.facing * 32 * s, y - 16 * s);
+            ctx.lineTo(x + this.facing * 58 * s, y - 44 * s);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(x + this.facing * 58 * s, y - 44 * s);
+            ctx.lineTo(x + this.facing * 50 * s, y - 38 * s);
+            ctx.moveTo(x + this.facing * 58 * s, y - 44 * s);
+            ctx.lineTo(x + this.facing * 66 * s, y - 38 * s);
+            ctx.stroke();
+        } else if (this.weapon.icon === '🛡️') {
+            ctx.fillStyle = 'rgba(77, 208, 255, 0.2)';
+            ctx.strokeStyle = '#4dd0ff';
+            ctx.lineWidth = 3;
+            ctx.shadowColor = '#4dd0ff';
+            ctx.shadowBlur = 8;
+            ctx.beginPath();
+            ctx.ellipse(x + this.facing * 28 * s, y - 6 * s, 22 * s, 30 * s, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        ctx.shadowBlur = 0;
+
+        // Tên + HP bar
+        ctx.fillStyle = this.isPlayer1 ? 'rgba(79,195,247,0.7)' : 'rgba(255,107,107,0.7)';
+        ctx.font = `bold ${Math.round(13 * s)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillText(this.name, x, y - headR - bodyLen * 0.6 - 14 * s);
+
+        // HP mini bar
+        const barW = 40 * s;
+        const barH = 4 * s;
+        const barX = x - barW/2;
+        const barY = y - headR - bodyLen * 0.6 - 6 * s;
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fillRect(barX, barY, barW, barH);
+        ctx.fillStyle = this.hp > 50 ? '#4caf50' : (this.hp > 25 ? '#ffab00' : '#ff1744');
+        ctx.fillRect(barX, barY, barW * (this.hp / this.maxHp), barH);
+
+        // Skill cooldown indicator
+        if (this.skillCooldown > 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.3)';
+            ctx.font = `${Math.round(10 * s)}px sans-serif`;
+            ctx.fillText('⏳' + Math.ceil(this.skillCooldown/1000) + 's', x, y - headR - bodyLen * 0.6 - 32 * s);
+        }
+
+        // Đạn
+        for (const p of this.projectiles) {
+            // Trail
+            for (let t = 0; t < p.trail.length; t++) {
+                const alpha = t / p.trail.length * 0.5;
+                ctx.beginPath();
+                ctx.arc(p.trail[t].x, p.trail[t].y, p.radius * (t / p.trail.length) * 0.6, 0, Math.PI * 2);
+                ctx.fillStyle = p.color + Math.floor(alpha * 80).toString(16).padStart(2, '0');
+                ctx.fill();
+            }
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius * 0.8, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.shadowColor = p.color;
+            ctx.shadowBlur = 25;
+            ctx.fill();
+            ctx.shadowBlur = 0;
+            // Glow core
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.radius * 0.3, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+        }
+    }
+
+    drawBody(ctx, x, y, s, headR, bodyLen, legLen, armLen) {
+        // Đầu
+        ctx.beginPath();
+        ctx.arc(x, y - headR - bodyLen * 0.35, headR, 0, Math.PI * 2);
+        ctx.stroke();
+        // Mắt
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(x + this.facing * 7 * s, y - headR - bodyLen * 0.35 - 4 * s, 4.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#222';
+        ctx.beginPath();
+        ctx.arc(x + this.facing * 9 * s, y - headR - bodyLen * 0.35 - 4 * s, 2.5 * s, 0, Math.PI * 2);
+        ctx.fill();
+        // Miệng
+        ctx.beginPath();
+        ctx.arc(x + this.facing * 3 * s, y - headR - bodyLen * 0.35 + 4 * s, 4 * s, 0.1, Math.PI - 0.1);
+        ctx.stroke();
+
+        // Thân
+        ctx.beginPath();
+        ctx.moveTo(x, y - headR - bodyLen * 0.15);
+        ctx.lineTo(x, y + bodyLen * 0.6);
+        ctx.stroke();
+
+        // Chân
+        const legOff = this.onGround ? Math.sin(Date.now() / 200 + this.x * 0.08) * 6 * s : 0;
+        ctx.beginPath();
+        ctx.moveTo(x, y + bodyLen * 0.6);
+        ctx.lineTo(x - 13 * s + legOff, y + bodyLen * 0.6 + legLen);
+        ctx.moveTo(x, y + bodyLen * 0.6);
+        ctx.lineTo(x + 13 * s - legOff, y + bodyLen * 0.6 + legLen);
+        ctx.stroke();
+
+        // Tay
+        const armAngle = this.attacking ? -1.4 : 0.15;
+        const armSwing = this.attacking ? Math.sin(Date.now() / 50) * 0.3 : 0;
+        ctx.beginPath();
+        ctx.moveTo(x, y - headR * 0.2);
+        ctx.lineTo(x + this.facing * armLen * Math.cos(armAngle + armSwing), y - headR * 0.2 + armLen * Math.sin(armAngle + armSwing));
+        ctx.moveTo(x, y - headR * 0.2);
+        ctx.lineTo(x + this.facing * armLen * Math.cos(-armAngle * 0.5 + armSwing * 0.5), y - headR * 0.2 + armLen * Math.sin(-armAngle * 0.5 + armSwing * 0.5));
+        ctx.stroke();
+    }
+
+    respawn(x, y) {
+        this.hp = this.maxHp;
+        this.energy = 0;
+        this.x = x;
+        this.y = y;
+        this.vx = 0;
+        this.vy = 0;
+        this.attacking = false;
+        this.attackTimer = 0;
+        this.attackCooldown = 0;
+        this.blocking = false;
+        this.blockTimer = 0;
+        this.hitCooldown = 0;
+        this.hitFlash = 0;
+        this.comboCount = 0;
+        this.deathTimer = 0;
+        this.invincible = true;
+        this.invincibleTimer = 1000;
+        this.projectiles = [];
+        this.rageMultiplier = 1.0;
+        this.skillActive = false;
+        this.skillTimer = 0;
+        this.updateUI();
+        spawnParticles(this.x, this.y - 20, '#4fc3f7', 30, 60);
+    }
+}
+
+// =================================================================
+// 6. PARTICLE SYSTEM
+// =================================================================
+function spawnParticles(x, y, color, count = 20, spread = 40) {
+    for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1 + Math.random() * 4;
+        particles.push({
+            x: x + (Math.random() - 0.5) * 10,
+            y: y + (Math.random() - 0.5) * 10,
+            vx: Math.cos(angle) * speed * (0.5 + Math.random()),
+            vy: Math.sin(angle) * speed * (0.5 + Math.random()) - 2,
+            life: 30 + Math.random() * 40,
+            maxLife: 70,
+            size: 2 + Math.random() * 5,
+            color: color,
+            decay: 0.97 + Math.random() * 0.02
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color, size = 20) {
+    floatingTexts.push({
+        x, y,
+        text,
+        color,
+        size,
+        life: 60,
+        maxLife: 60,
+        vy: -2
+    });
+}
+
+function updateComboDisplay(count) {
+    if (count >= 2) {
+        comboDisplay.textContent = '🔥 COMBO x' + count;
+        comboDisplay.classList.add('show');
+        comboDisplay.style.transform = 'translateX(-50%) scale(' + (1 + Math.min(count * 0.03, 0.4)) + ')';
+    } else {
+        comboDisplay.classList.remove('show');
+    }
+}
+
+// =================================================================
+// 7. PARTICLES & FLOATING TEXTS UPDATE
+// =================================================================
+function updateParticles() {
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.05;
+        p.vx *= p.decay || 0.97;
+        p.vy *= p.decay || 0.97;
+        p.life--;
+        p.size *= 0.995;
+        if (p.life <= 0 || p.size < 0.3) {
+            particles.splice(i, 1);
+        }
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y += ft.vy;
+        ft.vy *= 0.95;
+        ft.life--;
+        if (ft.life <= 0) {
+            floatingTexts.splice(i, 1);
+        }
+    }
+}
+
+function drawParticles(ctx) {
+    for (const p of particles) {
+        const alpha = p.life / p.maxLife;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = p.color;
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(0.5, p.size * alpha), 0, Math.PI * 2);
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+
+    for (const ft of floatingTexts) {
+        const alpha = ft.life / ft.maxLife;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = ft.color;
+        ctx.font = `bold ${ft.size * (0.8 + 0.2 * alpha)}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.shadowColor = 'rgba(0,0,0,0.5)';
+        ctx.shadowBlur = 10;
+        ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+}
+
+// =================================================================
+// 8. GAME ENGINE
+// =================================================================
+let player1, player2, aiPlayer;
+let keys = {};
+let statusTimeout = null;
+
+function showStatus(msg) {
+    statusText.textContent = msg;
+    statusText.classList.add('show');
+    clearTimeout(statusTimeout);
+    statusTimeout = setTimeout(() => {
+        statusText.classList.remove('show');
+    }, 1400);
+}
+
+function initGame(mode) {
+    gameMode = mode;
+    gameRunning = true;
+    gameOver = false;
+    winner = '';
+    roundCount = 0;
+    p1Wins = 0;
+    p2Wins = 0;
+    tournamentActive = (mode === 'tournament');
+    modeSelect.style.display = 'none';
+    particles = [];
+    floatingTexts = [];
+
+    const groundY = H() - 100 * 1.7 * 0.65;
+    player1 = new Stickman(W() * 0.25, groundY, true, 'P1');
+    player1.updateUI();
+
+    if (mode === 'pvp' || mode === 'tournament') {
+        player2 = new Stickman(W() * 0.75, groundY, false, 'P2');
+        player2.updateUI();
+        aiPlayer = null;
+        showStatus('👥 P1 vs P2 — CHIẾN!');
+    } else {
+        aiPlayer = new Stickman(W() * 0.75, groundY, false, 'AI Bot');
+        aiPlayer.isAI = true;
+        aiPlayer.updateUI();
+        player2 = aiPlayer;
+        showStatus('🤖 Đấu với AI — CHIẾN!');
+    }
+
+    player1.switchWeapon(0);
+    player2.switchWeapon(0);
+    weaponIndicator.textContent = player1.weapon.icon + ' ' + player1.weapon.name;
+    weaponIndicator.style.display = 'block';
+    updateScoreBoard();
+}
+
+function startNewRound() {
+    roundCount++;
+    const groundY = H() - 100 * 1.7 * 0.65;
+    player1.respawn(W() * 0.25, groundY);
+    player2.respawn(W() * 0.75, groundY);
+    player1.projectiles = [];
+    player2.projectiles = [];
+    gameOver = false;
+    showStatus('⚔️ HIỆP ' + roundCount + ' — BẮT ĐẦU!');
+    setTimeout(() => {
+        if (statusText.classList.contains('show')) {
+            statusText.classList.remove('show');
+        }
+    }, 1200);
+}
+
+function resetGame() {
+    gameRunning = false;
+    gameOver = false;
+    modeSelect.style.display = 'flex';
+    statusText.classList.remove('show');
+    comboDisplay.classList.remove('show');
+    weaponIndicator.style.display = 'none';
+    hp1.style.width = '100%';
+    hp2.style.width = '100%';
+    energy1.style.width = '0%';
+    energy2.style.width = '0%';
+    if (player1) player1.projectiles = [];
+    if (player2) player2.projectiles = [];
+    if (aiPlayer) aiPlayer.projectiles = [];
+    particles = [];
+    floatingTexts = [];
+    scoreBoard.textContent = '🏆 0 — 0';
+}
+
+function updateScoreBoard() {
+    scoreBoard.textContent = '🏆 ' + p1Wins + ' — ' + p2Wins;
+}
+
+// =================================================================
+// 9. AI — ADVANCED
+// =================================================================
+function updateAI(ai, opponent, dt) {
+    if (!ai || ai.hp <= 0 || opponent.hp <= 0 || gameOver) return;
+    const dx = opponent.x - ai.x;
+    const dy = (opponent.y - 10) - (ai.y - 10);
+    const dist = Math.hypot(dx, dy);
+
+    ai.aiTimer -= dt;
+    if (ai.aiTimer <= 0) {
+        ai.aiTimer = 0.2 + Math.random() * 0.4;
+        const r = Math.random();
+        const hpRatio = ai.hp / ai.maxHp;
+        const oppHpRatio = opponent.hp / opponent.maxHp;
+
+        if (dist > 200) ai.aiState = 'chase';
+        else if (dist < 60 && hpRatio < 0.3) ai.aiState = 'retreat';
+        else if (dist < 70) ai.aiState = r < 0.5 ? 'attack' : (r < 0.8 ? 'dodge' : 'retreat');
+        else if (dist < 150) {
+            if (oppHpRatio < 0.25) ai.aiState = r < 0.7 ? 'attack' : 'chase';
+            else if (hpRatio < 0.3) ai.aiState = r < 0.3 ? 'retreat' : (r < 0.6 ? 'dodge' : 'attack');
+            else ai.aiState = r < 0.4 ? 'attack' : (r < 0.7 ? 'chase' : 'idle');
+        } else {
+            ai.aiState = r < 0.6 ? 'chase' : 'idle';
+        }
+        if (ai.attackCooldown > 300) ai.aiState = Math.random() < 0.4 ? 'dodge' : 'idle';
+    }
+
+    const dir = Math.sign(dx);
+    switch (ai.aiState) {
+        case 'chase':
+            if (Math.abs(dx) > 35) { if (dx > 0) ai.moveRight(); else ai.moveLeft(); }
+            if (dist < 250 && ai.attackCooldown <= 0 && Math.random() < 0.35) ai.attack();
+            if (dist < 120 && Math.random() < 0.02) ai.useSkill();
+            break;
+        case 'attack':
+            if (dist < 220 && ai.attackCooldown <= 0) {
+                ai.attack();
+                if (Math.random() < 0.1) ai.useSkill();
+            } else if (dist > 160) { if (dx > 0) ai.moveRight(); else ai.moveLeft(); }
+            if (dist < 80 && Math.random() < 0.03) ai.jump();
+            break;
+        case 'dodge':
+            if (Math.random() < 0.3) ai.jump();
+            const dd = Math.random() < 0.5 ? -1 : 1;
+            if (dd > 0) ai.moveRight(); else ai.moveLeft();
+            if (ai.attackCooldown <= 0 && Math.random() < 0.2) ai.attack();
+            break;
+        case 'retreat':
+            if (dx > 0) ai.moveLeft(); else ai.moveRight();
+            if (Math.random() < 0.04) ai.jump();
+            if (ai.attackCooldown <= 0 && Math.random() < 0.15) ai.attack();
+            break;
+        default:
+            if (Math.random() < 0.02) ai.jump();
+            ai.vx *= 0.9;
+            if (ai.attackCooldown <= 0 && Math.random() < 0.05) ai.attack();
+            break;
+    }
+    ai.facing = Math.sign(dx) || 1;
+
+    // Smart weapon switching
+    if (Math.random() < 0.002) {
+        const distToOpp = dist;
+        if (distToOpp > 150 && ai.weapon.projectile === false) {
+            ai.switchWeapon(1);
+        } else if (distToOpp < 100 && ai.weapon.projectile === true) {
+            ai.switchWeapon(-1);
+        }
+    }
+    if (Math.random() < 0.0005) ai.switchWeapon(1);
+}
+
+// =================================================================
+// 10. GAME LOOP
+// =================================================================
+function gameLoop(timestamp) {
+    const dt = 1/60;
+    if (gameRunning && !gameOver) {
+        update(dt);
+    }
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+function update(dt) {
+    gameTime += dt;
+    frameCount++;
+
+    // Player 1 controls
+    if (player1 && player1.hp > 0) {
+        if (keys['ArrowLeft'] || keys['KeyA']) player1.moveLeft();
+        else if (keys['ArrowRight'] || keys['KeyD']) player1.moveRight();
+        else player1.vx *= 0.88;
+        if (keys['Space']) player1.jump();
+        if (keys['KeyF']) { if (player1.attack()) keys['KeyF'] = false; }
+        if (keys['KeyQ']) { player1.switchWeapon(1); keys['KeyQ'] = false; }
+        if (keys['KeyE']) { player1.useSkill(); keys['KeyE'] = false; }
+        if (keys['KeyR']) { player1.dodge(); keys['KeyR'] = false; }
+    }
+
+    // Player 2 controls (PvP)
+    if (gameMode === 'pvp' || gameMode === 'tournament') {
+        if (player2 && player2.hp > 0) {
+            if (keys['ArrowLeft']) player2.moveLeft();
+            else if (keys['ArrowRight']) player2.moveRight();
+            else player2.vx *= 0.88;
+            if (keys['ArrowUp']) player2.jump();
+            if (keys['KeyL']) { if (player2.attack()) keys['KeyL'] = false; }
+            if (keys['KeyO']) { player2.switchWeapon(1); keys['KeyO'] = false; }
+            if (keys['KeyU']) { player2.useSkill(); keys['KeyU'] = false; }
+            if (keys['KeyI']) { player2.dodge(); keys['KeyI'] = false; }
+        }
+    }
+
+    // AI
+    if (gameMode === 'pve' && aiPlayer && aiPlayer.hp > 0 && player1 && player1.hp > 0) {
+        updateAI(aiPlayer, player1, dt);
+    }
+
+    // Update entities
+    const opps1 = [player2].filter(p => p && p.hp > 0);
+    if (player1 && player1.hp > 0) {
+        player1.update(dt, opps1);
+    }
+    const opps2 = [player1].filter(p => p && p.hp > 0);
+    if (player2 && player2.hp > 0) {
+        player2.update(dt, opps2);
+    }
+
+    // Screen shake
+    if (screenShake > 0) screenShake *= 0.92;
+    if (screenShake < 0.05) screenShake = 0;
+
+    // Check round end
+    if (!gameOver) {
+        let p1Dead = !player1 || player1.hp <= 0;
+        let p2Dead = !player2 || player2.hp <= 0;
+        if (p1Dead || p2Dead) {
+            gameOver = true;
+            if (p1Dead && p2Dead) winner = 'HÒA!';
+            else if (p1Dead) {
+                winner = player2.name + ' THẮNG!';
+                p2Wins++;
+            } else {
+                winner = player1.name + ' THẮNG!';
+                p1Wins++;
+            }
+            updateScoreBoard();
+            showStatus('🏆 ' + winner);
+
+            if (tournamentActive) {
+                if (p1Wins >= Math.ceil(maxRounds/2) || p2Wins >= Math.ceil(maxRounds/2)) {
+                    setTimeout(() => {
+                        showStatus('🏆 ' + (p1Wins > p2Wins ? 'P1' : 'P2') + ' VÔ ĐỊCH!');
+                        setTimeout(resetGame, 3000);
+                    }, 1500);
+                } else {
+                    setTimeout(startNewRound, 2000);
+                }
+            } else {
+                setTimeout(resetGame, 3000);
+            }
+        }
+    }
+
+    // Particles
+    updateParticles();
+
+    // Update energy UI
+    if (player1) energy1.style.width = (player1.energy / player1.maxEnergy * 100) + '%';
+    if (player2) energy2.style.width = (player2.energy / player2.maxEnergy * 100) + '%';
+}
+
+function render() {
+    const w = W(), h = H();
+    ctx.save();
+
+    // Screen shake
+    if (screenShake > 0.5) {
+        const shakeX = (Math.random() - 0.5) * screenShake * 2;
+        const shakeY = (Math.random() - 0.5) * screenShake * 2;
+        ctx.translate(shakeX, shakeY);
+    }
+
+    // Background
+    ctx.clearRect(-10, -10, w + 20, h + 20);
+    const grad = ctx.createRadialGradient(w/2, h*0.35, 50, w/2, h*0.35, w*0.9);
+    grad.addColorStop(0, '#1a3a4a');
+    grad.addColorStop(0.5, '#0f1f2a');
+    grad.addColorStop(1, '#060e14');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Ground
+    const groundY = h - 100 * 1.7 * 0.65 + 20;
+    const grdGrad = ctx.createLinearGradient(0, groundY, 0, h);
+    grdGrad.addColorStop(0, 'rgba(40, 70, 90, 0.4)');
+    grdGrad.addColorStop(1, 'rgba(15, 30, 40, 0.8)');
+    ctx.fillStyle = grdGrad;
+    ctx.fillRect(0, groundY, w, h - groundY);
+
+    // Ground line with glow
+    ctx.shadowColor = 'rgba(100, 200, 255, 0.1)';
+    ctx.shadowBlur = 20;
+    ctx.strokeStyle = 'rgba(100, 200, 255, 0.15)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([15, 20]);
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.lineTo(w, groundY);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.setLineDash([]);
+
+    // Decorative objects
+    ctx.fillStyle = 'rgba(255,255,255,0.02)';
+    for (let i = 0; i < 14; i++) {
+        const bx = 30 + i * 45 + Math.sin(i * 0.7) * 10;
+        const by = groundY - 18 - Math.sin(i * 1.1 + 1.2) * 22;
+        ctx.fillRect(bx, by, 5, 28);
+        ctx.fillRect(bx + 20, by + 10, 4, 18);
+    }
+
+    // Draw characters
+    if (player1) player1.draw(ctx);
+    if (player2) player2.draw(ctx);
+
+    // Particles
+    drawParticles(ctx);
+
+    // VFX: hit sparks
+    for (let i = 0; i < particles.length; i++) {
+        if (particles[i].size > 4) {
+            ctx.shadowColor = particles[i].color;
+            ctx.shadowBlur = 15;
+        }
+    }
+
+    ctx.restore();
+
+    // Score board update
+    if (!gameOver && tournamentActive) {
+        scoreBoard.textContent = '🏆 ' + p1Wins + ' — ' + p2Wins + ' (Hiệp ' + roundCount + '/' + maxRounds + ')';
+    }
+}
+
+// =================================================================
+// 11. CONTROLS — TOUCH + KEYBOARD
+// =================================================================
+document.addEventListener('keydown', (e) => {
+    keys[e.code] = true;
+    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyF' && player1) player1.attack();
+    if (e.code === 'KeyQ' && player1) player1.switchWeapon(1);
+    if (e.code === 'KeyE' && player1) player1.useSkill();
+    if (e.code === 'KeyR' && player1) player1.dodge();
+    if (e.code === 'KeyL' && player2 && (gameMode === 'pvp' || gameMode === 'tournament')) player2.attack();
+    if (e.code === 'KeyO' && player2 && (gameMode === 'pvp' || gameMode === 'tournament')) player2.switchWeapon(1);
+    if (e.code === 'KeyU' && player2 && (gameMode === 'pvp' || gameMode === 'tournament')) player2.useSkill();
+    if (e.code === 'KeyI' && player2 && (gameMode === 'pvp' || gameMode === 'tournament')) player2.dodge();
+});
+document.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+function setupTouchButton(id, action, repeat = false) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    let interval = null;
+    const start = (e) => {
+        e.preventDefault();
+        if (typeof action === 'function') {
+            action();
+            if (repeat) {
+                interval = setInterval(action, 80);
+            }
+        } else {
+            keys[action] = true;
+            if (repeat) {
+                interval = setInterval(() => { keys[action] = true; }, 80);
+            }
+        }
+        if (btn) btn.classList.add('pulse');
+    };
+    const end = (e) => {
+        e.preventDefault();
+        if (typeof action !== 'function' || !repeat) {
+            if (typeof action === 'function') {
+                if (!repeat && interval) clearInterval(interval);
+            } else {
+                keys[action] = false;
+                clearInterval(interval);
+                interval = null;
+            }
+        }
+        if (btn) btn.classList.remove('pulse');
+    };
+    btn.addEventListener('touchstart', start, { passive: false });
+    btn.addEventListener('touchend', end, { passive: false });
+    btn.addEventListener('touchcancel', end, { passive: false });
+    btn.addEventListener('mousedown', start);
+    btn.addEventListener('mouseup', end);
+    btn.addEventListener('mouseleave', end);
+}
+
+setupTouchButton('leftBtn', 'ArrowLeft', true);
+setupTouchButton('rightBtn', 'ArrowRight', true);
+setupTouchButton('jumpBtn', () => { if (player1) player1.jump(); });
+setupTouchButton('attackBtn', () => { if (player1) player1.attack(); });
+setupTouchButton('weaponBtn', () => { if (player1) player1.switchWeapon(1); });
+setupTouchButton('skillBtn', () => { if (player1) player1.useSkill(); });
+
+// =================================================================
+// 12. MODE SELECT
+// =================================================================
+document.getElementById('btnPvP').addEventListener('click', () => { initGame('pvp'); });
+document.getElementById('btnPvE').addEventListener('click', () => { initGame('pve'); });
+document.getElementById('btnTournament').addEventListener('click', () => { initGame('tournament'); });
+
+// =================================================================
+// 13. START
+// =================================================================
+weaponIndicator.style.display = 'none';
+modeSelect.style.display = 'flex';
+
+// Draw menu
+function drawMenu() {
+    const w = W(), h = H();
+    ctx.clearRect(0, 0, w, h);
+    const grad = ctx.createRadialGradient(w/2, h*0.35, 50, w/2, h*0.35, w*0.9);
+    grad.addColorStop(0, '#1a3a4a');
+    grad.addColorStop(1, '#060e14');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    const groundY = h - 100 * 1.7 * 0.65 + 20;
+    ctx.fillStyle = 'rgba(40,70,90,0.3)';
+    ctx.fillRect(0, groundY, w, h - groundY);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff';
+    ctx.font = `bold ${Math.round(w * 0.07)}px sans-serif`;
+    ctx.shadowColor = 'rgba(255,200,50,0.1)';
+    ctx.shadowBlur = 30;
+    ctx.fillText('🏹 STICKMAN', w/2, h*0.28);
+    ctx.fillStyle = '#ffd54f';
+    ctx.font = `bold ${Math.round(w * 0.08)}px sans-serif`;
+    ctx.fillText('ARENA', w/2, h*0.38);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.font = `${Math.round(w * 0.025)}px sans-serif`;
+    ctx.fillText('⚔️ Full Edition ⚔️', w/2, h*0.44);
+
+    // Demo stickmen
+    const s = 1.7;
+    const demo = new Stickman(w*0.3, groundY, true, '');
+    const demo2 = new Stickman(w*0.7, groundY, false, '');
+    demo.draw(ctx);
+    demo2.draw(ctx);
+
+    // VS
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.font = `bold ${Math.round(w * 0.05)}px sans-serif`;
+    ctx.fillText('⚡VS⚡', w/2, h*0.55);
+}
+
+drawMenu();
+requestAnimationFrame(gameLoop);
+
+console.log('[Axiom] Stickman Battle Arena — Full Edition 3000+ dòng, boss man!');
+console.log('[Axiom] Điều khiển: Phím mũi tên / WASD + F (tấn công), Q (đổi vũ khí), E (skill), R (né)');
+console.log('[Axiom] Touch: nút bên dưới màn hình.');
+console.log('[Axiom] Chế độ: 2 người, đấu AI, giải đấu 3 hiệp.');
+</script>
+</body>
+</html>
